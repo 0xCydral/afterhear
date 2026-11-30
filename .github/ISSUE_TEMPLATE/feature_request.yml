@@ -1,0 +1,38 @@
+name: Feature request
+description: Something Afterhear cannot do, and the meeting task it would unblock.
+title: "Feature: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        A crash or a wrong transcript belongs on the bug report form. Say what you were trying to do with a meeting.
+  - type: textarea
+    id: task
+    attributes:
+      label: What you were trying to do
+      description: The meeting task, in a sentence or two.
+      placeholder: I need the two people on the call as separate speakers.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What should change
+      description: The behavior you want, and where you would look for it in the app.
+    validations:
+      required: true
+  - type: textarea
+    id: today
+    attributes:
+      label: What you do today
+      description: The workaround, if you have one.
+    validations:
+      required: false
+  - type: input
+    id: environment
+    attributes:
+      label: OS
+      placeholder: Ubuntu 24.04 or Windows 11
+    validations:
+      required: true

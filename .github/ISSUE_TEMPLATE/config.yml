@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Troubleshooting and FAQ
+    url: https://github.com/0xCydral/afterhear#troubleshooting-and-faq
+    about: Where recordings are stored, a model that will not load, search without embeddings, and what is sent to your chat endpoint.

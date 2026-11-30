@@ -1,0 +1,104 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 494" width="960" height="494" role="img" aria-labelledby="how-it-works-title how-it-works-desc">
+<title id="how-it-works-title">How Afterhear turns a meeting into searchable notes</title>
+<desc id="how-it-works-desc">Afterhear records the microphone and system audio as two tracks, transcribes them on the local GPU, merges them into one transcript, corrects and summarizes it through an LLM endpoint you choose, indexes it with embeddings from a second endpoint you choose, and lets you search and ask questions in the app; everything else runs on your machine.</desc>
+<defs>
+<marker id="how-it-works-arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#5b6082"/></marker>
+<marker id="how-it-works-arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#4b53c2"/></marker>
+</defs>
+
+<!-- panel: its own background, so the diagram reads on GitHub dark and light -->
+<rect x="0.5" y="0.5" width="959" height="493" rx="12" fill="#ffffff" stroke="#a4b3f8" stroke-opacity="0.6"/>
+
+<!-- boundary: everything inside runs on your machine -->
+<rect x="32" y="28" width="896" height="304" rx="10" fill="#4b53c2" fill-opacity="0.03" stroke="#4b53c2" stroke-opacity="0.45"/>
+<text x="52" y="52" font-family="ui-monospace, 'SFMono-Regular', Consolas, monospace" font-size="10" letter-spacing="1.5" fill="#4b53c2">ON YOUR MACHINE</text>
+
+<!-- connectors first, so boxes sit on top -->
+<g fill="none" stroke-width="1.5">
+<path d="M312 120 H360" stroke="#5b6082" marker-end="url(#how-it-works-arrow)"/>
+<path d="M600 120 H648" stroke="#5b6082" marker-end="url(#how-it-works-arrow)"/>
+<path d="M768 172 V212" stroke="#5b6082" marker-end="url(#how-it-works-arrow)"/>
+<path d="M648 264 H600" stroke="#5b6082" marker-end="url(#how-it-works-arrow)"/>
+<path d="M360 264 H312" stroke="#5b6082" marker-end="url(#how-it-works-arrow)"/>
+<path d="M768 316 V380" stroke="#4b53c2" stroke-dasharray="5,4" marker-end="url(#how-it-works-arrow-accent)"/>
+<path d="M480 316 V380" stroke="#4b53c2" stroke-dasharray="5,4" marker-end="url(#how-it-works-arrow-accent)"/>
+</g>
+
+<!-- 1. record: the one red step -->
+<rect x="72" y="68" width="240" height="104" rx="6" fill="#ffffff"/>
+<rect x="72" y="68" width="240" height="104" rx="6" fill="#fa4942" fill-opacity="0.08" stroke="#fa4942"/>
+<text x="88" y="100" font-family="ui-monospace, 'SFMono-Regular', Consolas, monospace" font-size="11" fill="#5b6082">01</text>
+<text x="192" y="100" text-anchor="middle" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="600" fill="#1d224a">Record</text>
+<text x="192" y="124" text-anchor="middle" font-family="ui-monospace, 'SFMono-Regular', Consolas, monospace" font-size="11" fill="#5b6082">mic.webm · screen.webm</text>
+<text x="192" y="142" text-anchor="middle" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#5b6082">mic and system audio, two tracks</text>
+<text x="192" y="158" text-anchor="middle" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#5b6082">Python engine, tray or window</text>
+
+<!-- 2. transcribe -->
+<rect x="360" y="68" width="240" height="104" rx="6" fill="#ffffff"/>
+<rect x="360" y="68" width="240" height="104" rx="6" fill="#a4b3f8" fill-opacity="0.14" stroke="#1d224a"/>
+<text x="376" y="100" font-family="ui-monospace, 'SFMono-Regular', Consolas, monospace" font-size="11" fill="#5b6082">02</text>
+<text x="480" y="100" text-anchor="middle" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="600" fill="#1d224a">Transcribe</text>
+<text x="480" y="124" text-anchor="middle" font-family="ui-monospace, 'SFMono-Regular', Consolas, monospace" font-size="11" fill="#5b6082">Qwen3-ASR on the local GPU</text>
+<text x="480" y="142" text-anchor="middle" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#5b6082">faster-whisper as fallback</text>
+<text x="480" y="158" text-anchor="middle" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#5b6082">Spanish, English or mixed</text>
+
+<!-- 3. merge -->
+<rect x="648" y="68" width="240" height="104" rx="6" fill="#ffffff"/>
+<rect x="648" y="68" width="240" height="104" rx="6" fill="#a4b3f8" fill-opacity="0.14" stroke="#1d224a"/>
+<text x="664" y="100" font-family="ui-monospace, 'SFMono-Regular', Consolas, monospace" font-size="11" fill="#5b6082">03</text>
+<text x="768" y="100" text-anchor="middle" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="600" fill="#1d224a">Merge</text>
+<text x="768" y="124" text-anchor="middle" font-family="ui-monospace, 'SFMono-Regular', Consolas, monospace" font-size="11" fill="#5b6082">mic.webm + screen.webm</text>
+<text x="768" y="142" text-anchor="middle" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#5b6082">both tracks into one transcript</text>
+<text x="768" y="158" text-anchor="middle" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#5b6082">with speakers and timestamps</text>
+
+<!-- 4. correct: the one primary focal step -->
+<rect x="648" y="212" width="240" height="104" rx="6" fill="#ffffff"/>
+<rect x="648" y="212" width="240" height="104" rx="6" fill="#4b53c2" fill-opacity="0.12" stroke="#4b53c2" stroke-width="1.5"/>
+<text x="664" y="244" font-family="ui-monospace, 'SFMono-Regular', Consolas, monospace" font-size="11" fill="#5b6082">04</text>
+<text x="768" y="244" text-anchor="middle" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="600" fill="#1d224a">Correct</text>
+<text x="768" y="268" text-anchor="middle" font-family="ui-monospace, 'SFMono-Regular', Consolas, monospace" font-size="11" fill="#4b53c2">bundled + custom rules</text>
+<text x="768" y="286" text-anchor="middle" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#5b6082">corrected transcript, summary,</text>
+<text x="768" y="302" text-anchor="middle" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#5b6082">decisions and action items</text>
+
+<!-- 5. index -->
+<rect x="360" y="212" width="240" height="104" rx="6" fill="#ffffff"/>
+<rect x="360" y="212" width="240" height="104" rx="6" fill="#a4b3f8" fill-opacity="0.14" stroke="#1d224a"/>
+<text x="376" y="244" font-family="ui-monospace, 'SFMono-Regular', Consolas, monospace" font-size="11" fill="#5b6082">05</text>
+<text x="480" y="244" text-anchor="middle" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="600" fill="#1d224a">Index</text>
+<text x="480" y="268" text-anchor="middle" font-family="ui-monospace, 'SFMono-Regular', Consolas, monospace" font-size="11" fill="#5b6082">SQLite full-text search</text>
+<text x="480" y="286" text-anchor="middle" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#5b6082">plus embeddings, from the</text>
+<text x="480" y="302" text-anchor="middle" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#5b6082">endpoint you choose</text>
+
+<!-- 6. use -->
+<rect x="72" y="212" width="240" height="104" rx="6" fill="#ffffff"/>
+<rect x="72" y="212" width="240" height="104" rx="6" fill="#a4b3f8" fill-opacity="0.14" stroke="#1d224a"/>
+<text x="88" y="244" font-family="ui-monospace, 'SFMono-Regular', Consolas, monospace" font-size="11" fill="#5b6082">06</text>
+<text x="192" y="244" text-anchor="middle" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="600" fill="#1d224a">Use</text>
+<text x="192" y="268" text-anchor="middle" font-family="ui-monospace, 'SFMono-Regular', Consolas, monospace" font-size="11" fill="#5b6082">search · Ask</text>
+<text x="192" y="286" text-anchor="middle" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#5b6082">in the app, answers cite</text>
+<text x="192" y="302" text-anchor="middle" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#5b6082">the meetings they came from</text>
+
+<!-- outside the boundary: the two endpoints you choose -->
+<text x="72" y="402" font-family="ui-monospace, 'SFMono-Regular', Consolas, monospace" font-size="10" letter-spacing="1.5" fill="#5b6082">OUTSIDE YOUR MACHINE</text>
+<text x="72" y="422" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#5b6082">Local or remote, your choice</text>
+
+<rect x="360" y="380" width="240" height="56" rx="6" fill="#ffffff"/>
+<rect x="360" y="380" width="240" height="56" rx="6" fill="#1d224a" fill-opacity="0.03" stroke="#1d224a" stroke-opacity="0.5" stroke-dasharray="5,4"/>
+<text x="480" y="404" text-anchor="middle" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#1d224a">Embeddings endpoint</text>
+<text x="480" y="422" text-anchor="middle" font-family="ui-monospace, 'SFMono-Regular', Consolas, monospace" font-size="11" fill="#5b6082">OpenAI-compatible API</text>
+
+<rect x="648" y="380" width="240" height="56" rx="6" fill="#ffffff"/>
+<rect x="648" y="380" width="240" height="56" rx="6" fill="#1d224a" fill-opacity="0.03" stroke="#1d224a" stroke-opacity="0.5" stroke-dasharray="5,4"/>
+<text x="768" y="404" text-anchor="middle" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#1d224a">LLM endpoint</text>
+<text x="768" y="422" text-anchor="middle" font-family="ui-monospace, 'SFMono-Regular', Consolas, monospace" font-size="11" fill="#5b6082">OpenAI-compatible API</text>
+
+<!-- legend strip -->
+<line x1="32" y1="458" x2="928" y2="458" stroke="#a4b3f8" stroke-opacity="0.6"/>
+<g font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#5b6082">
+<line x1="32" y1="473" x2="60" y2="473" stroke="#5b6082" stroke-width="1.5"/>
+<text x="68" y="477">Stays on your machine</text>
+<line x1="232" y1="473" x2="260" y2="473" stroke="#4b53c2" stroke-width="1.5" stroke-dasharray="5,4"/>
+<text x="268" y="477">Call to an endpoint you configure</text>
+</g>
+</svg>

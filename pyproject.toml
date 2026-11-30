@@ -1,0 +1,36 @@
+[project]
+name = "afterhear"
+version = "0.1.0"
+description = "Local meeting recorder: mic and system audio, GPU transcription for Spanish/English, corrected transcripts, semantic search."
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn>=0.30",
+    "PyAudioWPatch>=0.2.12; sys_platform == 'win32'",
+    "numpy>=2.0",
+    "openai>=1.50",
+    "markdown-it-py>=3.0",
+    "pillow>=10.0",
+    # GPU speech recognition. torch cu128 bundles the CUDA 12 cuBLAS/cuDNN DLLs that CTranslate2 also loads.
+    "torch==2.11.0",
+    "qwen-asr==0.0.6",
+    "faster-whisper>=1.2.1",
+    "keyring>=25.7.0",
+    # PyAV 19 rejects metadata_errors, which faster-whisper 1.2.1 passes to av.open: file decode fails.
+    "av<17",
+]
+
+[tool.uv]
+package = false
+
+# The bundled correction rules (afterhear/rules/default.md) are read at run time, so they ship with the code.
+[tool.setuptools.package-data]
+afterhear = ["rules/*.md"]
+
+[tool.uv.sources]
+torch = [{ index = "pytorch-cu128" }]
+
+[[tool.uv.index]]
+name = "pytorch-cu128"
+url = "https://download.pytorch.org/whl/cu128"
+explicit = true
