@@ -530,7 +530,7 @@ function baseSettings(state) {
     recordings_dir: worst ? "/media/usuario/Almacenamiento-Externo-Reuniones/Afterhear/Grabaciones-Clientes-y-Proveedores/2026/recordings" : "",
     user_name: worst ? "María Fernanda Villanueva-Ortega" : "Alex",
     recorder: { mic_device: worst ? "USB Microphone (USB Audio Class 2.0 High Definition Audio Device)" : "USB Microphone", mic_fallback: "Headphones", output_device: null, record_mic: true, record_system: true, bitrate: "64k" },
-    asr: { backend: "qwen3-asr", model: "", fallback_backend: "faster-whisper", language_mode: "auto-es-en", device: "cuda", use_glossary: true },
+    asr: { backend: "qwen3-asr", model: "", fallback_backend: "faster-whisper", language_mode: "auto-es-en", device: "auto", use_glossary: true },
     embeddings: { base_url: "http://127.0.0.1:11434/v1", model: "nomic-embed-text" },
     llm: { base_url: worst ? "https://gateway.interno.example.com/proveedores/openai-compatible/produccion/v1" : "https://api.openai.com/v1",
       model: state === "extreme" ? "deepseek/deepseek-v4.1-flash-thinking-preview-2026-11-extended-context-128k" : "gpt-4o-mini",

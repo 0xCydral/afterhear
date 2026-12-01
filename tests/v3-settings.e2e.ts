@@ -68,7 +68,7 @@ test('the Engine card shows the address, backend, model and device from the sett
   await open(ctx, 'one', LAPTOP);
   await ready(browser);
   const facts = await browser.evaluate(() => Object.fromEntries([...document.querySelectorAll('#engine-card .facts dt')].map((dt) => [dt.textContent, dt.nextElementSibling!.textContent])));
-  expect(facts).toMatchObject({ Backend: 'qwen3-asr', Model: 'Backend default', Device: 'cuda' });
+  expect(facts).toMatchObject({ Backend: 'qwen3-asr', Model: 'Backend default', Device: 'Auto' });
   expect(facts.Address).toContain('127.0.0.1');
   await expect(browser.locator('#engine-card .pill')).toContainText('Running');
 });

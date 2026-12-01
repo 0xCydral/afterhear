@@ -58,7 +58,7 @@ DEFAULTS = {
         "model": "",                     # empty = the backend's default model
         "fallback_backend": "faster-whisper",   # used when the primary fails to load; empty = none
         "language_mode": "auto-es-en",   # auto-es-en | es | en | auto
-        "device": "cuda",
+        "device": "auto",            # auto | cuda | cpu: auto is the GPU when there is one (NVIDIA CUDA or AMD ROCm), see afterhear/asr/__init__.py
         "use_glossary": True,        # qwen3-asr: bias decoding with bundled and custom rule terms
     },
     "embeddings": {
@@ -166,6 +166,7 @@ def selftest() -> None:
             assert DEFAULTS["user_name"] == "Me"
             assert DEFAULTS["recorder"]["mic_device"] is None and DEFAULTS["recorder"]["mic_fallback"] is None
             assert DEFAULTS["asr"]["use_glossary"] is True
+            assert DEFAULTS["asr"]["device"] == "auto", "auto keeps a CPU box and an AMD box both working out of the box"
 
             # the pre-rename data folder is still used, and only while no Afterhear folder exists
             assert _pick_dir(base) == base / "Afterhear", _pick_dir(base)   # neither -> the new name
@@ -190,7 +191,7 @@ def selftest() -> None:
         assert load() == DEFAULTS
         settings_path().write_text(json.dumps({"asr": {"model": "x"}, "user_name": "Y"}), encoding="utf-8")
         s = load()
-        assert s["asr"]["model"] == "x" and s["asr"]["device"] == "cuda" and s["user_name"] == "Y"
+        assert s["asr"]["model"] == "x" and s["asr"]["device"] == "auto" and s["user_name"] == "Y"
         save(s)
         assert load() == s
         assert recordings_dir(s) == Path(tmp) / "recordings" and recordings_dir(s).is_dir()
@@ -203,6 +204,11 @@ def selftest() -> None:
         assert m["postprocess"] == {"rules_path": "~/my-rules.md"}, m["postprocess"]
         assert m["asr"]["use_glossary"] is False and "context_from_skill" not in m["asr"] and m["asr"]["model"] == "x2"
         assert "skill_path" not in m["postprocess"] and "skill_path" not in _migrate(old)["postprocess"]
+        # a saved explicit device is kept as it is: "cuda" and "cpu" predate "auto" and need no migration
+        settings_path().write_text(json.dumps({"asr": {"device": "cuda"}}), encoding="utf-8")
+        assert load()["asr"]["device"] == "cuda"
+        settings_path().write_text(json.dumps({"asr": {"device": "cpu"}}), encoding="utf-8")
+        assert load()["asr"]["device"] == "cpu"
         # a file that already has the new keys keeps them, and a new key alone is left as it is
         settings_path().write_text(json.dumps({"postprocess": {"skill_path": "/old.md", "rules_path": "/new.md"},
                                                "asr": {"use_glossary": True, "context_from_skill": False}}), encoding="utf-8")

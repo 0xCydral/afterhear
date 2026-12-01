@@ -22,6 +22,10 @@ language_mode (settings.asr.language_mode):
 
 Shared pieces: chunks.py (the planner), language.py (the es/en decisions), glossary.py (context terms).
 
+Device (settings.asr.device): "auto" uses the GPU when one is there, else the CPU; "cuda" and "cpu" force one.
+The GPU is NVIDIA CUDA or AMD ROCm: a ROCm build reuses torch.cuda, so the device string is "cuda" on both and
+only gpu_label() tells them apart (torch.version.hip is set on ROCm, None on CUDA).
+
     uv run python -m afterhear.asr --selftest        # every module of this package, no GPU
     uv run python -m afterhear.bench --help          # A/B benchmark of the backends
 
@@ -32,6 +36,48 @@ import logging
 import sys
 
 log = logging.getLogger("afterhear.asr")
+
+DEVICES = ("auto", "cuda", "cpu")
+
+
+def _torch():
+    """The torch already imported by this process, imported on demand, or None when it is not installed. A
+    speech-to-text box without torch is possible (faster-whisper on the CPU), and asking about a device must
+    not be what makes it fail."""
+    try:
+        import torch
+        return torch
+    except Exception:
+        return None
+
+
+def gpu_available() -> bool:
+    """True when torch sees a usable GPU. On a ROCm build torch.cuda is HIP underneath, so this covers AMD."""
+    torch = _torch()
+    try:
+        return bool(torch is not None and torch.cuda.is_available())
+    except Exception:
+        return False
+
+
+def is_rocm() -> bool:
+    """True on a ROCm (HIP) torch build; torch.version.hip is a version string there and None on a CUDA build."""
+    torch = _torch()
+    return bool(torch is not None and getattr(torch.version, "hip", None))
+
+
+def resolve_device(requested: str) -> str:
+    """The device to run on: "auto" is the GPU when there is one, else the CPU; "cuda" and "cpu" pass through."""
+    if requested in ("cuda", "cpu"):
+        return requested
+    return "cuda" if gpu_available() else "cpu"
+
+
+def gpu_label() -> str:
+    """"GPU · CUDA", "GPU · ROCm", or "CPU" when no GPU answers. For the settings screen."""
+    if not gpu_available():
+        return "CPU"
+    return "GPU · ROCm" if is_rocm() else "GPU · CUDA"
 
 
 def free_gpu() -> None:
@@ -183,4 +229,33 @@ def selftest() -> None:
             raise AssertionError("a fallback that cannot load must raise")
     finally:
         globals()["_make"] = real_make
+
+    # device: "auto" follows the GPU, "cuda"/"cpu" pass through, and the label reads the build, not is_available alone
+    import types
+    real = _torch()
+    fake = types.SimpleNamespace(cuda=types.SimpleNamespace(is_available=lambda: False),
+                                 version=types.SimpleNamespace(hip=None, cuda="12.8"))
+    try:
+        globals()["_torch"] = lambda: fake
+        assert resolve_device("auto") == "cpu" and gpu_label() == "CPU" and not gpu_available()
+        assert resolve_device("cuda") == "cuda", "an explicit cuda is not second-guessed"
+        assert resolve_device("cpu") == "cpu"
+        fake.cuda.is_available = lambda: True
+        assert resolve_device("auto") == "cuda" and gpu_label() == "GPU · CUDA"
+        fake.version.hip = "7.2.61220"
+        assert gpu_label() == "GPU · ROCm", "a ROCm build reuses torch.cuda"
+        assert resolve_device("auto") == "cuda" and resolve_device("cpu") == "cpu"
+        fake.cuda.is_available = lambda: (_ for _ in ()).throw(RuntimeError("driver missing"))
+        assert gpu_available() is False and resolve_device("auto") == "cpu", "a broken driver is no GPU"
+        globals()["_torch"] = lambda: None
+        assert resolve_device("auto") == "cpu" and gpu_label() == "CPU", "no torch at all means the CPU"
+    finally:
+        if real is None:
+            globals().pop("_torch", None)
+        else:
+            globals()["_torch"] = lambda: real
+    # and with the real torch, the label agrees with the machine
+    assert resolve_device("auto") in ("cuda", "cpu") and gpu_label() in ("GPU · CUDA", "GPU · ROCm", "CPU")
+    if resolve_device("auto") == "cuda":
+        assert ("GPU · ROCm" if getattr(sys.modules["torch"].version, "hip", None) else "GPU · CUDA") == gpu_label()
     print("asr selftest ok")

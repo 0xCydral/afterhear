@@ -1,6 +1,6 @@
 [package]
 name = "afterhear"
-version = "0.1.0"
+version = "1.0.0"
 description = "Desktop shell for the Afterhear meeting recorder"
 edition = "2021"
 

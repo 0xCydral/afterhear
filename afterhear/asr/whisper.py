@@ -43,21 +43,52 @@ def expose_cuda_dlls() -> None:
     lib = Path(spec.submodule_search_locations[0]) / "lib" if spec and spec.submodule_search_locations else None
     if lib is None or not lib.is_dir():
         return
-    if sys.platform == "win32":
-        if str(lib) in os.environ.get("PATH", "").split(os.pathsep):
+    if sys.platform != "win32":
+        # Linux: LD_LIBRARY_PATH is read at process start, so preload the libraries CTranslate2 will ask for. A ROCm
+        # CTranslate2 wheel links HIP itself, and there are no cuBLAS .so files in that torch anyway.
+        import ctypes
+        if _is_rocm_torch():
             return
-        os.environ["PATH"] = str(lib) + os.pathsep + os.environ.get("PATH", "")
-        os.add_dll_directory(str(lib))
+        for directory in _cuda_lib_dirs(lib):
+            for pattern in ("libcublas.so*", "libcudnn.so*", "libcublasLt.so*"):
+                for path in sorted(directory.glob(pattern)):
+                    try:
+                        ctypes.CDLL(str(path), mode=ctypes.RTLD_GLOBAL)
+                    except OSError:
+                        pass
         return
-    # Linux: LD_LIBRARY_PATH is read at process start, so preload the libraries CTranslate2 will ask for.
-    import ctypes
-    for directory in _cuda_lib_dirs(lib):
-        for pattern in ("libcublas.so*", "libcudnn.so*", "libcublasLt.so*"):
-            for path in sorted(directory.glob(pattern)):
-                try:
-                    ctypes.CDLL(str(path), mode=ctypes.RTLD_GLOBAL)
-                except OSError:
-                    pass
+    if _is_rocm_torch():
+        return      # no cuBLAS/cuDNN beside a ROCm torch, so nothing to put on PATH
+    if str(lib) in os.environ.get("PATH", "").split(os.pathsep):
+        return
+    os.environ["PATH"] = str(lib) + os.pathsep + os.environ.get("PATH", "")
+    os.add_dll_directory(str(lib))
+
+
+def _is_rocm_torch() -> bool:
+    """torch.version.hip is set on a ROCm build and None on a CUDA one. An import error means no torch: not ROCm."""
+    try:
+        import torch
+        return bool(getattr(torch.version, "hip", None))
+    except Exception:
+        return False
+
+
+def gpu_device_count() -> int:
+    """GPUs CTranslate2 can open: NVIDIA CUDA or AMD through a ROCm CTranslate2 wheel. A PyPI ctranslate2 is the CUDA
+    build and an import or runtime error there means no GPU, which settles on the CPU rather than raising."""
+    try:
+        import ctranslate2
+        return int(ctranslate2.get_cuda_device_count())
+    except Exception:
+        return 0
+
+
+def pick_device(requested: str) -> str:
+    """"auto" is the GPU when CTranslate2 sees one, else the CPU; "cuda" and "cpu" pass through."""
+    if requested in ("cuda", "cpu"):
+        return requested
+    return "cuda" if gpu_device_count() > 0 else "cpu"
 
 
 class FasterWhisperBackend:
@@ -65,7 +96,7 @@ class FasterWhisperBackend:
 
     def __init__(self, settings: dict, model: str = ""):
         self.model = model or DEFAULT_MODEL
-        self.device = settings["asr"]["device"]
+        self.device = pick_device(settings["asr"]["device"])     # "auto" settled once, when the backend is built
         self.context_terms: list[str] = []      # whisper takes no context; present so callers can read it
         self.chunk_log: list[dict] = []         # one entry per chunk of the last transcribe(), for the bench
         self._model = None
@@ -167,4 +198,98 @@ def selftest() -> None:
         assert segs[0]["lang"] == "en" and backend._model.detected == [], "forced mode must not detect"
         backend, segs = run("auto")
         assert backend._model.decoded[0][0] is None and segs[0]["lang"] == "pt"
+
+    # device: "auto" follows CTranslate2's count, an import or runtime error there is the CPU, the compute type follows the device
+    import builtins
+    import shutil
+    import tempfile
+    import types
+    real_import, real_platform, real_path = builtins.__import__, sys.platform, os.environ.get("PATH", "")
+    fake_torch = types.ModuleType("torch")
+    fake_torch.path = Path(__file__).resolve().parent      # a real lib dir, which on Linux is "./lib" and absent
+    fake_torch.version = types.SimpleNamespace(hip="7.2.61220", cuda=None)
+    seen = []
+
+    def fake_import(name, *a, **kw):
+        if name == "ctranslate2":
+            return types.SimpleNamespace(get_cuda_device_count=lambda: 1)
+        return real_import(name, *a, **kw)
+
+    def second_import(name, *a, **kw):
+        if name == "ctranslate2":
+            raise ImportError("no ctranslate2 here")
+        return real_import(name, *a, **kw)
+
+    def broken_import(name, *a, **kw):
+        if name == "ctranslate2":
+            return types.SimpleNamespace(get_cuda_device_count=lambda: (_ for _ in ()).throw(RuntimeError("no libcuda")))
+        return real_import(name, *a, **kw)
+
+    real_whisper = None
+    try:
+        builtins.__import__ = fake_import
+        assert gpu_device_count() == 1 and pick_device("auto") == "cuda"
+        builtins.__import__ = second_import
+        assert gpu_device_count() == 0 and pick_device("auto") == "cpu", "no ctranslate2 means the CPU"
+        builtins.__import__ = broken_import
+        assert gpu_device_count() == 0 and pick_device("auto") == "cpu", "a failing count means the CPU"
+        assert pick_device("cuda") == "cuda" and pick_device("cpu") == "cpu"
+    finally:
+        builtins.__import__ = real_import
+
+    class FakeWhisper:
+        def __init__(self, model, device=None, compute_type=None):
+            seen.append((model, device, compute_type))
+
+    sys.modules.pop("faster_whisper", None)
+    mods = {"faster_whisper": types.SimpleNamespace(WhisperModel=FakeWhisper)}
+    saved_mods = {k: sys.modules.get(k) for k in mods}
+    try:
+        sys.modules.update(mods)
+        builtins.__import__ = fake_import
+        gpu = FasterWhisperBackend({"asr": {"device": "auto"}})
+        gpu.load()
+        cpu = FasterWhisperBackend({"asr": {"device": "cpu"}})
+        cpu.load()
+        assert seen == [("large-v3", "cuda", "float16"), ("large-v3", "cpu", "int8")], seen
+    finally:
+        builtins.__import__ = real_import
+        for k, v in saved_mods.items():
+            if v is None:
+                sys.modules.pop(k, None)
+            else:
+                sys.modules[k] = v
+
+    # expose_cuda_dlls: a ROCm torch has no cuBLAS/cuDNN beside it, so it returns before touching PATH or loading a library
+    saved_torch, real_add_dll = sys.modules.get("torch"), getattr(os, "add_dll_directory", None)
+    root = Path(tempfile.mkdtemp())
+    try:
+        (root / "lib").mkdir()      # a torch package with a real lib dir, so both branches get past the early return
+        fake_torch.path = root
+        fake_torch.__spec__ = types.SimpleNamespace(submodule_search_locations=[str(root)])
+        sys.modules["torch"] = fake_torch
+        os.add_dll_directory = lambda path: None    # os is POSIX here; the call exists on Windows only
+        lib = str(root / "lib")
+        sys.platform = "win32"      # the branch that would put torch/lib on PATH
+        assert _is_rocm_torch() is True
+        expose_cuda_dlls()
+        assert os.environ["PATH"] == real_path, "a ROCm build must not add torch/lib to PATH"
+        sys.platform = "linux"
+        expose_cuda_dlls()          # the preload branch returns before loading any library
+        fake_torch.version.hip = None
+        sys.platform = "win32"
+        os.environ["PATH"] = os.pathsep + real_path    # an empty first entry, so the guard above cannot short-circuit
+        expose_cuda_dlls()
+        assert os.environ["PATH"].split(os.pathsep)[0] == lib, "a CUDA build still exposes torch/lib"
+    finally:
+        sys.platform = real_platform
+        if real_add_dll is not None:
+            os.add_dll_directory = real_add_dll
+        shutil.rmtree(root, ignore_errors=True)
+        if "PATH" in os.environ or real_path:
+            os.environ["PATH"] = real_path
+        if saved_torch is not None:
+            sys.modules["torch"] = saved_torch
+        else:
+            sys.modules.pop("torch", None)
     print("whisper selftest ok")

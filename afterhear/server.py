@@ -799,7 +799,7 @@ def selftest() -> None:
             pipeline.JobQueue = pipeline_queue
 
         saved = client.put("/api/settings", json={"user_name": "Test", "asr": {"model": "tiny"}}).json()
-        assert saved["user_name"] == "Test" and saved["asr"]["model"] == "tiny" and saved["asr"]["device"] == "cuda"
+        assert saved["user_name"] == "Test" and saved["asr"]["model"] == "tiny" and saved["asr"]["device"] == "auto"
         assert config.load()["user_name"] == "Test" and comp.settings["asr"]["model"] == "tiny"
         assert "library" not in comp._built, "saving settings must rebuild the library"
         comp._built["library"] = FakeLibrary()

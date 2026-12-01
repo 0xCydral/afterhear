@@ -14,6 +14,7 @@ read at the start of each transcribe() when asr.use_glossary is on.
     uv run python -m afterhear.asr --selftest
 """
 import logging
+import sys
 import unicodedata
 from types import SimpleNamespace
 
@@ -21,6 +22,7 @@ import numpy as np
 import torch
 
 from afterhear.asr import free_gpu
+from afterhear.asr import resolve_device as _resolve_device
 from afterhear.asr.chunks import SAMPLE_RATE, plan_chunks, read_wav
 from afterhear.asr.glossary import load_terms
 from afterhear.asr.language import check_mode, needs_spanish_rerun
@@ -48,6 +50,17 @@ def lang_code(name: str) -> str:
     """Qwen's language name ("Spanish") as a two-letter code; "" when the model gave none."""
     return CODES.get(name, "")
 
+
+def pick_dtype(device: str):
+    """bfloat16 on a GPU that supports it (RDNA3/RDNA4 and CUDA), float16 otherwise, float32 on the CPU. An
+    unsupported bf16 is a convolution or matmul error deep in transformers, so ask first; the probe itself is
+    one SysFS/bindgen read on a ROCm build too, so a failure there only costs float16."""
+    if device != "cuda":
+        return torch.float32
+    try:
+        return torch.bfloat16 if torch.cuda.is_bf16_supported() else torch.float16
+    except Exception:
+        return torch.float16
 
 def _kept(token: str) -> bool:
     """The aligner keeps a whitespace token when it has a letter, a digit or an apostrophe."""
@@ -81,7 +94,8 @@ class QwenBackend:
     def __init__(self, settings: dict, model: str = ""):
         cfg = settings["asr"]
         self.model = model or DEFAULT_MODEL
-        self.device = cfg["device"]
+        # "auto" is settled once, when the backend is built. Read through the package, so a test can patch it.
+        self.device = _resolve_device(cfg["device"])
         self.rules_path = settings["postprocess"].get("rules_path", "") if cfg.get("use_glossary") else ""
         self.context_terms: list[str] = []
         self.chunk_log: list[dict] = []     # one entry per chunk of the last transcribe(), for the bench
@@ -93,7 +107,7 @@ class QwenBackend:
             return
         from qwen_asr import Qwen3ASRModel
         cuda = self.device == "cuda"
-        kwargs = {"dtype": torch.bfloat16 if cuda else torch.float32, "device_map": "cuda:0" if cuda else "cpu"}
+        kwargs = {"dtype": pick_dtype(self.device), "device_map": "cuda:0" if cuda else "cpu"}
         self._asr = Qwen3ASRModel.from_pretrained(
             self.model, max_new_tokens=MAX_NEW_TOKENS, max_inference_batch_size=BATCH,
             forced_aligner=ALIGNER_MODEL, forced_aligner_kwargs=dict(kwargs), **kwargs)
@@ -284,4 +298,32 @@ def selftest() -> None:
         backend, segs, calls = run("auto-es-en", oom_over=1)   # OOM on a batch of 2: batch drops to 1 and retries
         assert backend._batch == 1 and calls[0] == (2, (None, None)) and calls[1] == (1, (None,)), calls
         assert [s["text"] for s in segs][-1] == "todo bien", segs
+
+        # device and dtype: "auto" is resolved once, at build; the dtype asks the GPU and falls back safely
+        import types
+        fake = types.SimpleNamespace(cuda=types.SimpleNamespace(is_available=lambda: True, is_bf16_supported=lambda: True),
+                                     bfloat16=torch.bfloat16, float16=torch.float16, float32=torch.float32)
+        import afterhear.asr as asr_pkg
+        real_cuda, real_ver, real_lookup = torch.cuda, torch.version, asr_pkg._torch
+        def switch():
+            globals()["_resolve_device"] = asr_pkg.resolve_device
+        try:
+            torch.cuda, torch.version = fake.cuda, types.SimpleNamespace(hip=None, cuda="12.8")
+            asr_pkg._torch = lambda: fake      # resolve_device asks the package, not this module's import
+            switch()
+            auto = QwenBackend({"asr": {"device": "auto", "use_glossary": False}, "postprocess": {}})
+            assert auto.device == "cuda" and pick_dtype(auto.device) == torch.bfloat16
+            fake.cuda.is_bf16_supported = lambda: False
+            assert pick_dtype("cuda") == torch.float16, "an RDNA2 card has no bf16: float16"
+            fake.cuda.is_bf16_supported = lambda: (_ for _ in ()).throw(RuntimeError("probe failed"))
+            assert pick_dtype("cuda") == torch.float16, "a failing probe must not stop the model"
+            assert pick_dtype("cpu") == torch.float32
+            torch.version.hip = "7.2.1"         # a ROCm build answers through the same torch.cuda API
+            assert QwenBackend({"asr": {"device": "auto", "use_glossary": False}, "postprocess": {}}).device == "cuda"
+            fake.cuda.is_available = lambda: False
+            cpu = QwenBackend({"asr": {"device": "auto", "use_glossary": False}, "postprocess": {}})
+            assert cpu.device == "cpu" and QwenBackend({"asr": {"device": "cuda"}, "postprocess": {}}).device == "cuda"
+        finally:
+            torch.cuda, torch.version, asr_pkg._torch = real_cuda, real_ver, real_lookup
+            switch()
     print("qwen selftest ok")

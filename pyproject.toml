@@ -1,6 +1,6 @@
 [project]
 name = "afterhear"
-version = "0.1.0"
+version = "1.0.0"
 description = "Local meeting recorder: mic and system audio, GPU transcription for Spanish/English, corrected transcripts, semantic search."
 requires-python = ">=3.12,<3.13"
 dependencies = [
@@ -11,7 +11,8 @@ dependencies = [
     "openai>=1.50",
     "markdown-it-py>=3.0",
     "pillow>=10.0",
-    # GPU speech recognition. torch cu128 bundles the CUDA 12 cuBLAS/cuDNN DLLs that CTranslate2 also loads.
+    # GPU/CPU speech recognition. The extra picks the wheel: cu128 (NVIDIA, default), rocm (AMD, Linux) or cpu.
+    # torch cu128 also bundles the CUDA 12 cuBLAS/cuDNN DLLs that CTranslate2 loads.
     "torch==2.11.0",
     "qwen-asr==0.0.6",
     "faster-whisper>=1.2.1",
@@ -20,17 +21,50 @@ dependencies = [
     "av<17",
 ]
 
+# One accelerator per install, following the uv PyTorch guide. `uv sync` without an extra keeps the NVIDIA lock;
+# `uv sync --extra rocm` on Linux or `uv sync --extra cpu` swaps the torch wheel.
+#   cu128  NVIDIA CUDA 12.8 (Linux and Windows)   default
+#   rocm   AMD ROCm 7.2 (Linux only)              device string stays "cuda" on this build
+#   cpu    CPU only, every platform
+# The three-way conflicts group extends the guide's two-way example, which it documents as a pair only.
+[project.optional-dependencies]
+cu128 = ["torch==2.11.0"]
+# The rocm7.2 torch hard-depends on triton-rocm==3.6.0, and the index is explicit, so the requirement is restated
+# here for uv to resolve it from that index (the uv guide's ROCm example carries the same pair).
+rocm = ["torch==2.11.0", "triton-rocm==3.6.0; sys_platform == 'linux'"]
+cpu = ["torch==2.11.0"]
+
 [tool.uv]
 package = false
+conflicts = [
+    [{ extra = "cu128" }, { extra = "rocm" }, { extra = "cpu" }],
+]
 
 # The bundled correction rules (afterhear/rules/default.md) are read at run time, so they ship with the code.
 [tool.setuptools.package-data]
 afterhear = ["rules/*.md"]
 
 [tool.uv.sources]
-torch = [{ index = "pytorch-cu128" }]
+torch = [
+    { index = "pytorch-cu128", extra = "cu128" },
+    { index = "pytorch-rocm", extra = "rocm", marker = "sys_platform == 'linux'" },
+    { index = "pytorch-cpu", extra = "cpu" },
+]
+triton-rocm = [
+    { index = "pytorch-rocm", extra = "rocm", marker = "sys_platform == 'linux'" },
+]
 
 [[tool.uv.index]]
 name = "pytorch-cu128"
 url = "https://download.pytorch.org/whl/cu128"
+explicit = true
+
+[[tool.uv.index]]
+name = "pytorch-rocm"
+url = "https://download.pytorch.org/whl/rocm7.2"
+explicit = true
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
 explicit = true

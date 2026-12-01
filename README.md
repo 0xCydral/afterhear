@@ -13,14 +13,11 @@
 <img src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux-0078D6?style=for-the-badge" alt="Windows and Linux">
 <img src="https://img.shields.io/badge/Python-3.12-3776AB?style=for-the-badge&logo=python&logoColor=white" alt="Python 3.12">
 <a href="https://github.com/0xCydral/afterhear/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/0xCydral/afterhear/ci.yml?style=for-the-badge&label=CI" alt="CI status"></a>
-<img src="https://img.shields.io/badge/version-0.1.0-orange?style=for-the-badge" alt="Version 0.1.0">
+<img src="https://img.shields.io/badge/version-1.0.0-blue?style=for-the-badge" alt="Version 1.0.0">
 
 </div>
 
-> [!WARNING]
-> Afterhear is 0.1.0. You build it from a source checkout. Transcription expects an NVIDIA GPU with CUDA. Correction and Ask call the chat endpoint you configure, and search embeddings call the embeddings endpoint you configure.
-
-**Users:** [What this is](#what-this-is) · [Status](#status) · [How it works](#how-it-works) · [What you need](#what-you-need) · [Build and run](#build-and-run) · [Privacy](#privacy) · [Troubleshooting and FAQ](#troubleshooting-and-faq) · [Roadmap](#roadmap) · [Contributing](#contributing) · [Legal](#legal)
+**Users:** [What this is](#what-this-is) · [Status](#status) · [How it works](#how-it-works) · [What you need](#what-you-need) · [Build and run](#build-and-run) · [Privacy](#privacy) · [Troubleshooting and FAQ](#troubleshooting-and-faq) · [Known limits](#known-limits) · [Contributing](#contributing) · [Legal](#legal)
 
 **Developers:** [For developers](#for-developers)
 
@@ -39,12 +36,12 @@ The GIF is the real app UI running on its built-in sample data (the dev-only `?d
 
 ## Status
 
-Version 0.1.0. Recording, transcription, correction, search and Ask run from a source checkout. [CI](.github/workflows/ci.yml) runs the offline Python selftest and the Rust tests on Ubuntu 24.04. It does not build the installer and it does not run the UI suite.
+Version 1.0.0. You build it from a source checkout, and recording, transcription, correction, search and Ask run from that checkout. Correction and Ask call the chat endpoint you configure. Search embeddings call the embeddings endpoint you configure. [CI](.github/workflows/ci.yml) runs the offline Python selftest and the Rust tests on Ubuntu 24.04. It does not build the installer and it does not run the UI suite.
 
 | Area | What works | Limit |
 |---|---|---|
 | Recording | Microphone and system audio on Linux (PipeWire or PulseAudio) and Windows (WASAPI loopback). Each track has its own toggle and a level meter. | No macOS recorder. If the output device changes mid-recording, the system track stays silent until you stop. |
-| Transcription | Qwen3-ASR-1.7B on CUDA. If that model fails to load, faster-whisper large-v3 runs on the same device setting. | The default device is `cuda`. `cpu` is a setting you choose. It is not switched on by itself. |
+| Transcription | Qwen3-ASR-1.7B. `auto` uses the GPU when PyTorch sees one and the CPU otherwise. NVIDIA goes through CUDA. AMD on Linux goes through ROCm. Both report as `cuda`. If Qwen fails to load, faster-whisper large-v3 uses the same setting. On `auto`, faster-whisper uses the GPU when CTranslate2 sees one. | `auto` is the default. `cuda` and `cpu` force a choice. The `rocm` extra resolves torch 2.11.0+rocm7.2. The author has not run that install on AMD hardware. |
 | Correction | A chat endpoint rewrites the transcript with the bundled rules, plus an optional Markdown file from Settings. | Four chunks run at a time. A 45 minute meeting takes 7 to 15 minutes on a mid-size model. |
 | Search and Ask | SQLite full-text search, plus vector search when the embeddings endpoint answers. Ask returns citations you can open. | If embeddings are down, search is keywords only and the app says so. |
 | Desktop packages | `npx tauri build` produces an NSIS setup, a `.deb` and an AppImage. | The Python engine is not inside those packages. The app runs it from the checkout's virtualenv. |
@@ -68,8 +65,8 @@ Two audio tracks are transcribed on this machine, merged into one transcript, re
 | | |
 |---|---|
 | **OS** | Linux with PipeWire or PulseAudio (`pactl` and `parec`), or Windows. |
-| **GPU** | An NVIDIA GPU with CUDA for the default path. Qwen3-ASR peaks around 7.4 GB. faster-whisper large-v3 uses about 4.3 to 5.3 GB. Set the ASR device to `cpu` to run without CUDA. Qwen then uses float32, and faster-whisper uses int8. |
-| **Python** | 3.12, installed with [uv](https://docs.astral.sh/uv/). `uv sync` installs torch 2.11 from the CUDA 12.8 wheel index (about 3 GB). |
+| **GPU** | NVIDIA GPUs use the CUDA 12.8 build of PyTorch. AMD GPUs on Linux use the ROCm 7.2 build. Any machine can use the CPU. Qwen3-ASR peaks around 7.4 GB. faster-whisper large-v3 uses about 4.3 to 5.3 GB. The ASR device defaults to `auto`. It uses the GPU when PyTorch sees one (NVIDIA through CUDA, AMD through ROCm) and the CPU otherwise. Both report as `cuda`. `cuda` and `cpu` force a choice. In Settings the control reads Auto, GPU, CPU. Qwen3-ASR uses bfloat16 on GPUs that support it and float16 on the rest, and float32 on CPU. faster-whisper uses int8 on CPU. On Windows, PyTorch has no ROCm build, so Qwen3-ASR runs on the CPU there. faster-whisper can use an AMD GPU on Windows or Linux if you install CTranslate2's ROCm wheel from the CTranslate2 v4.9.1 GitHub release into the environment. The assets are `rocm-python-wheels-Windows.zip` and `rocm-python-wheels-Linux.zip`. Then pick faster-whisper as the ASR backend. That install is a manual step. The author has not tested it on AMD hardware. |
+| **Python** | 3.12, installed with [uv](https://docs.astral.sh/uv/). All three extras use torch 2.11.0. `uv sync --extra cu128` installs the NVIDIA build on Linux and Windows (about 3 GB). `uv sync --extra rocm` installs the AMD build on Linux (ROCm 7.2). Officially supported Radeon cards are the RX 7000 and RX 9000 series. Older cards such as the RX 6000 may work. ROCm does not support them. `uv sync --extra cpu` installs the CPU build on any machine. `uv sync` with no extra installs PyTorch from PyPI: a CUDA build on Linux, a CPU build on Windows. |
 | **Shell build** | Node.js 20, npm, and Rust (the MSVC toolchain on Windows). On Debian or Ubuntu also `build-essential`, `ffmpeg`, `libwebkit2gtk-4.1-dev`, `libsoup-3.0-dev`, `libayatana-appindicator3-dev`, `librsvg2-dev` and `patchelf`. |
 | **ffmpeg** | On `PATH`. The engine uses it to cut audio for recognition and to mix `recording.mp3` for playback. |
 | **Chat endpoint** | Any OpenAI-compatible `/v1` chat API, plus an API key for a remote host. Default base URL `https://api.openai.com/v1`, model `gpt-4o-mini`. Correction, Ask and Test connection use it. |
@@ -78,17 +75,17 @@ Two audio tracks are transcribed on this machine, merged into one transcript, re
 
 ## Build and run
 
-There is no published package of the engine. From a checkout of this repository:
+There is no published package of the engine. From a checkout of this repository, install one torch extra, then the shell. Use `uv sync --extra cu128` for NVIDIA on Linux and Windows, `uv sync --extra rocm` for AMD on Linux, or `uv sync --extra cpu` when the machine has no GPU.
 
 ```bash
-uv sync
+uv sync --extra cu128
 npm install
 npx tauri build
 ```
 
 `npm run build` is the same Tauri build. The first Rust build takes a few minutes.
 
-On Windows, start `src-tauri\target\release\afterhear.exe`, or run `src-tauri\target\release\bundle\nsis\Afterhear_0.1.0_x64-setup.exe`. On Linux the same build writes a `.deb` and an AppImage under `src-tauri/target/release/bundle/`. The unpacked binary is `src-tauri/target/release/afterhear`.
+On Windows, start `src-tauri\target\release\afterhear.exe`, or run `src-tauri\target\release\bundle\nsis\Afterhear_1.0.0_x64-setup.exe`. On Linux the same build writes a `.deb` and an AppImage under `src-tauri/target/release/bundle/`. The unpacked binary is `src-tauri/target/release/afterhear`.
 
 The shell starts the engine with the checkout's virtualenv. That directory is the parent of `src-tauri` at compile time. Set `AFTERHEAR_ENGINE_DIR` to the checkout if you move the binary. To install the Linux binary without sudo, copy it where you keep local programs, and launch it with `AFTERHEAR_ENGINE_DIR` set to the checkout.
 
@@ -208,7 +205,7 @@ Transcript text, for correction and for Ask, and the short windows used as embed
 <details>
 <summary><b>Qwen will not load, or the GPU runs out of memory.</b></summary>
 
-Qwen3-ASR needs on the order of 8 GB free. If it fails to load, the engine switches to faster-whisper large-v3 for later transcriptions, still on the device in Settings. That fallback is also CUDA unless you set the ASR device to `cpu`. CPU runs, and it is much slower. A smaller meeting, or faster-whisper as the primary backend, fits in less memory (about 4.3 to 5.3 GB for large-v3 on CUDA).
+Qwen3-ASR needs on the order of 8 GB free. If it fails to load, the engine switches to faster-whisper large-v3 for later transcriptions, on the device in Settings. That device defaults to `auto`: the GPU when PyTorch sees one, and the CPU otherwise. `cuda` and `cpu` force a choice. A CPU run is much slower. A smaller meeting, or faster-whisper as the primary backend, fits in less memory (about 4.3 to 5.3 GB for large-v3 on CUDA).
 
 </details>
 
@@ -246,9 +243,9 @@ No. The system track is a WASAPI loopback on Windows and a PipeWire or Pulse mon
 
 </details>
 
-## Roadmap
+## Known limits
 
-These are limits of the current tree, not dates.
+These are limits of version 1.0.0.
 
 - The desktop packages do not contain the Python engine. A checkout and its virtualenv have to stay on the machine, or `AFTERHEAR_ENGINE_DIR` has to point at one. Torch is several GB, which is why it is separate.
 - Participants on the system track share one label, `others`.
@@ -313,7 +310,7 @@ The rest of this file is the layout, the settings keys, the tests and the model 
 | `asr.model` | `""` | Empty uses the backend default: `Qwen/Qwen3-ASR-1.7B` or `large-v3`. |
 | `asr.fallback_backend` | `faster-whisper` | Used when the primary model fails to load. Empty disables fallback. |
 | `asr.language_mode` | `auto-es-en` | `auto-es-en`, `es`, `en`, or `auto`. |
-| `asr.device` | `cuda` | `cuda`, or `cpu`. |
+| `asr.device` | `auto` | `auto`, `cuda`, or `cpu`. `auto` uses the GPU when PyTorch sees one and the CPU otherwise. `cuda` and `cpu` force a choice. |
 | `asr.use_glossary` | `true` | Qwen biases decoding with terms from the rules. |
 | `embeddings.base_url` | `http://127.0.0.1:11434/v1` | OpenAI-compatible embeddings endpoint. |
 | `embeddings.model` | `nomic-embed-text` | Model name sent to that endpoint. |
@@ -353,8 +350,8 @@ Defaults, from `afterhear/asr/`:
 
 | Backend | Model | Device |
 |---|---|---|
-| `qwen3-asr` | `Qwen/Qwen3-ASR-1.7B` plus `Qwen3-ForcedAligner-0.6B` | `cuda` in bfloat16, or `cpu` in float32 |
-| `faster-whisper` | `large-v3` | `cuda` in float16, or `cpu` in int8 |
+| `qwen3-asr` | `Qwen/Qwen3-ASR-1.7B` plus `Qwen3-ForcedAligner-0.6B` | `cuda` (NVIDIA CUDA or AMD ROCm) in bfloat16 when the GPU supports it, otherwise float16. `cpu` in float32. |
+| `faster-whisper` | `large-v3` | `cuda` (NVIDIA CUDA or AMD ROCm) in float16, or `cpu` in int8. On `auto`, faster-whisper uses the GPU when CTranslate2 sees one. |
 
 Figures below are from development runs on an RTX 4070, three meetings (5.6, 45 and 62 minutes). They are not a promise for another GPU.
 
@@ -372,4 +369,4 @@ Phonon-2 is English only, so it is not a backend here. Its multilingual parent, 
 
 Afterhear is MIT licensed. See [LICENSE](LICENSE).
 
-Python dependencies are declared in `pyproject.toml` and installed with uv. They include torch (CUDA 12.8 wheel), `qwen-asr`, `faster-whisper`, FastAPI, and `keyring`. The Tauri shell is Rust. The UI bundles Mona Sans and JetBrains Mono. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+Python dependencies are declared in `pyproject.toml` and installed with uv. They include torch 2.11.0 (the `cu128`, `rocm`, or `cpu` extra), `qwen-asr`, `faster-whisper`, FastAPI, and `keyring`. The Tauri shell is Rust. The UI bundles Mona Sans and JetBrains Mono. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

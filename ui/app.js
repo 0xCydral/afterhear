@@ -2203,6 +2203,8 @@ const KEY_STATE = {
 };
 const BACKENDS = [["qwen3-asr", "Qwen3-ASR"], ["faster-whisper", "Faster-Whisper"]];
 const LANGS = [["auto-es-en", "Spanish + English"], ["es", "Spanish"], ["en", "English"], ["auto", "Auto-detect"]];
+/* The GPU is NVIDIA CUDA or AMD ROCm; the engine's "auto" takes it when there is one. */
+const GPUS = [["auto", "Auto"], ["cuda", "GPU"], ["cpu", "CPU"]];
 const SAVE_STATE = { saving: ["", "Saving..."], saved: ["ok", "All changes saved"], error: ["warn", "Not saved"] };
 const gb = (n) => { const g = n / 1e9; return n <= 0 ? "0 GB" : g >= 100 ? `${Math.round(g)} GB` : g >= 1 ? `${g.toFixed(1)} GB` : `${Math.max(1, Math.round(n / 1e6))} MB`; };
 
@@ -2302,9 +2304,10 @@ function paintSettings(first = false) {
     <div id="login-row">${setRow("Start at login", autostart === null ? "The browser version cannot register itself to start with the computer." : "Open in the tray when you sign in. Applies at once.", autostart === null ? '<span class="static">Desktop app only</span>' : setSwitch("s-login", autostart, "Start at login"), autostart === null ? "" : "s-login")}</div>
     ${setRow("Theme", "System follows your operating system. The choice stays in this browser or window.", themeSeg)}`);
   const asr = s.asr || {}, llm = s.llm || {}, emb = s.embeddings || {};
-  const gpu = asr.device === "cuda" ? "GPU · CUDA" : String(asr.device || "").toUpperCase();
+  const gpu = asr.device === "cuda" ? "GPU · CUDA" : asr.device === "auto" || !asr.device ? "Auto" : "CPU";
   const transcription = setCard("set-asr", "wave", "Transcription", "Speech to text, on this machine", `
     ${setRow("ASR backend", "The engine that turns speech into text.", setSeg("asr-backend", BACKENDS, asr.backend, "ASR backend"))}
+    <div class="srow col"><div class="srow-l"><label>Device</label><div class="hint">Auto uses the GPU when there is one, NVIDIA or AMD, and the CPU otherwise.</div></div>${setSeg("asr-device", GPUS, asr.device || "auto", "Device")}</div>
     <div class="srow col"><div class="srow-l"><label>Language mode</label><div class="hint">Spanish + English picks the language of each passage.</div></div>${setSeg("lang", LANGS, asr.language_mode, "Language mode")}</div>
     <div class="srow two"><div><label for="s-model">Model</label>${setText("s-model", asr.model || "", "Backend default", "mono")}</div>
       <div><label for="s-fallback">If it cannot load, use</label><span class="selw"><select class="fld" id="s-fallback">${[["faster-whisper", "Faster-Whisper"], ["qwen3-asr", "Qwen3-ASR"], ["", "None"]].map(([v, l]) => `<option value="${v}"${(asr.fallback_backend || "") === v ? " selected" : ""}>${l}</option>`).join("")}</select>${ico("chevd", "sm")}</span></div></div>
@@ -2335,7 +2338,7 @@ function paintSideX() {
   if (IN_TAURI && API_BASE) { try { host = new URL(API_BASE).host; } catch (_) { /* keep the page's */ } }
   const used = st ? st.recordingsBytes : 0, share = st ? Math.max(0.8, Math.round((used / (used + st.freeBytes)) * 1000) / 10) : 0;
   box.innerHTML = `${setCard("engine-card", "chip", "Engine", "Runs on this machine", `
-      <dl class="facts"><dt>Backend</dt><dd>${esc(a.backend || "")}</dd><dt>Model</dt><dd class="mono">${esc(a.model || "Backend default")}</dd><dt>Device</dt><dd>${esc(a.device || "")}</dd><dt>Address</dt><dd class="mono">${esc(host)}</dd></dl>
+      <dl class="facts"><dt>Backend</dt><dd>${esc(a.backend || "")}</dd><dt>Model</dt><dd class="mono">${esc(a.model || "Backend default")}</dd><dt>Device</dt><dd>${esc((GPUS.find(([v]) => v === (a.device || "auto")) || [0, a.device])[1])}</dd><dt>Address</dt><dd class="mono">${esc(host)}</dd></dl>
       ${IN_TAURI ? '<div class="btns"><button class="btn sm" type="button" data-restart>' + ico("retry", "sm") + "Restart engine</button></div>" : ""}`,
     '<span class="pill ok sc-tail"><i class="sd"></i>Running</span>')}
     ${setCard("store-card", "lock", "Stored on this machine", "Nothing is uploaded anywhere", `
@@ -2439,6 +2442,8 @@ function settingsClick(t) {
   if (backend) { seg("[data-asr-backend]", backend); saveSetting({ asr: { backend: backend.dataset.asrBackend } }); return true; }
   const lang = t.closest("[data-lang]");
   if (lang) { seg("[data-lang]", lang); saveSetting({ asr: { language_mode: lang.dataset.lang } }); return true; }
+  const device = t.closest("[data-asr-device]");
+  if (device) { seg("[data-asr-device]", device); saveSetting({ asr: { device: device.dataset.asrDevice } }); return true; }
   const tg = t.closest(".tg");
   if (tg) {
     const on = tg.getAttribute("aria-checked") !== "true";

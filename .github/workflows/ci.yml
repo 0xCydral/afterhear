@@ -43,8 +43,11 @@ jobs:
             librsvg2-dev \
             patchelf
 
-      - name: Install Python dependencies
-        run: uv sync --python 3.12
+      - name: Check that the lock matches every GPU variant (cu128, rocm, cpu)
+        run: uv lock --check
+
+      - name: Install Python dependencies (CPU build; the runner has no GPU)
+        run: uv sync --python 3.12 --extra cpu
 
       - name: Install Node dependencies
         run: npm ci

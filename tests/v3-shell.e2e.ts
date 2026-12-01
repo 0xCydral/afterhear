@@ -198,7 +198,7 @@ test('library worst: no row sticks out of the column, whatever the title (Japane
   expect(out).toBe(0);
   const titles = await browser.evaluate(() => [...document.querySelectorAll('#list .rt')].map((t) => t.textContent!));
   expect(titles.some((t) => /[ぁ-んァ-ン一-龯]/.test(t))).toBe(true);
-  expect(titles.some((t) => /feature\/PEN-\d+/.test(t))).toBe(true);
+  expect(titles.some((t) => /feature\/AH-\d+/.test(t))).toBe(true);
   const clipped = await browser.evaluate(() => [...document.querySelectorAll<HTMLElement>('#list .rt')].every((t) => t.scrollWidth <= t.clientWidth + 1 || getComputedStyle(t).textOverflow === 'ellipsis'));
   expect(clipped).toBe(true);
 });
